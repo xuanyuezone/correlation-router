@@ -77,12 +77,20 @@ check is defense in depth.)
 
 ## Install
 
-Requires Hermes Agent ≥ 0.23.4 (plugin surface: `post_tool_call`, `pre_gateway_dispatch`,
-`ctx.inject_message` with keyed targets, `ctx.state`).
+Requires Hermes Agent ≥ 0.23.1 (verified on 0.23.1 and 0.23.4; plugin surface: `post_tool_call`,
+`pre_gateway_dispatch`, `ctx.inject_message` with keyed targets, `ctx.state`).
 
 ```bash
-hermes plugins install git+https://github.com/xuanyuezone/correlation-router.git
+hermes plugins install xuanyuezone/correlation-router
 ```
+
+Notes from real-installer verification (0.23.1):
+
+- Use the `owner/repo` shorthand. Passing a full `git+https://…` URL is mis-parsed by the
+  0.23.1 installer (it builds a malformed `https://github.com/git+https:/github.com.git`
+  URL and silently times out after ~300 s).
+- This plugin is pure stdlib with zero dependencies — no special install flags are needed.
+  Do **not** pass `--no-deps`: it silently leaves the plugin disabled.
 
 Then enable it and open the injection gate in `~/.hermes/config.yaml`:
 
