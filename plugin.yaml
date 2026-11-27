@@ -1,0 +1,31 @@
+name: correlation-router
+version: 0.1.0
+description: "Conversation affinity routing for Hermes multi-channel deployments: when an agent session writes to a Matrix room through a raw client-API call, replies that arrive in that room are re-routed back into the initiating session instead of opening a room-local session. Zero core changes - post_tool_call records the room-to-session mapping, pre_gateway_dispatch intercepts matched inbound events, ctx.inject_message returns the reply home. Fails open to the channel's own session on any refusal."
+author:
+  name: xuanyuezone
+  url: https://github.com/xuanyuezone
+license: MIT
+homepage: https://github.com/xuanyuezone/correlation-router
+tags:
+  - gateway
+  - routing
+  - matrix
+  - multi-channel
+  - correlation
+kind: standalone
+provides_hooks:
+  - post_tool_call
+  - pre_gateway_dispatch
+config_schema:
+  ttl_hours:
+    type: number
+    description: "Lifetime of a room-to-session mapping in hours (default 72)."
+  watch_tools:
+    type: array
+    description: "Tool names whose post_tool_call calls are scanned for outbound Matrix room ids."
+  prefix:
+    type: string
+    description: "Prefix template for re-injected replies; {room} and {sender} are substituted."
+  own_matrix_user_ids:
+    type: array
+    description: "Extra Matrix user ids treated as this gateway's own for echo defense."
