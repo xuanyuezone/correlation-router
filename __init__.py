@@ -169,7 +169,10 @@ class MappingStore:
 
     def _entry_live(self, entry: dict[str, Any], now: float) -> bool:
         recorded_at = entry.get("recorded_at")
-        return isinstance(recorded_at, (int, float)) and (now - float(recorded_at)) < self._ttl_seconds
+        return (
+            isinstance(recorded_at, (int, float))
+            and (now - float(recorded_at)) < self._ttl_seconds
+        )
 
     def _drop_expired(
         self, data: dict[str, dict[str, Any]], now: float
@@ -239,7 +242,9 @@ def load_settings(ctx: Any) -> RouterSettings:
             raw_prefix.format(room="r", sender="s")  # validate placeholders
             prefix = raw_prefix
     except Exception as exc:
-        logger.warning("correlation-router: prefix read failed or malformed, using default: %s", exc)
+        logger.warning(
+            "correlation-router: prefix read failed or malformed, using default: %s", exc
+        )
 
     own_ids: frozenset[str] = frozenset()
     try:
@@ -426,7 +431,9 @@ def make_inbound_router(
             )
             return None
         except Exception:  # the policy gate must never break dispatch
-            logger.warning("correlation-router: pre_gateway_dispatch failed (fail-open)", exc_info=True)
+            logger.warning(
+                "correlation-router: pre_gateway_dispatch failed (fail-open)", exc_info=True
+            )
             return None
 
     return on_pre_gateway_dispatch

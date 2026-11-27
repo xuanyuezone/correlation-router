@@ -175,12 +175,18 @@ def loaded_manifest(manager: Any) -> Any:
     return loaded.manifest
 
 
-def state_path(manager: Any) -> Path:
-    """The real PluginState path, derived from the loaded manifest's data namespace."""
+def state_path(manager: Optional[Any] = None) -> Path:
+    """The real PluginState path: manifest-derived when loaded, deterministic otherwise."""
+    from hermes_cli.plugins_manifest import _portable_data_namespace
     from hermes_cli.plugins_state import PluginState
 
-    manifest = loaded_manifest(manager)
-    return PluginState(manifest.name, manifest.data_namespace).path
+    if manager is not None:
+        try:
+            manifest = loaded_manifest(manager)
+            return PluginState(manifest.name, manifest.data_namespace).path
+        except StopIteration:
+            pass  # plugin not installed: fall through to the deterministic namespace
+    return PluginState(PLUGIN_ID, _portable_data_namespace(PLUGIN_ID)).path
 
 
 # ---------------------------------------------------------------- phases
@@ -188,8 +194,14 @@ def state_path(manager: Any) -> Path:
 
 def phase_off() -> None:
     manager = load_host()
-    check(not our_callbacks(manager, "post_tool_call"), "off: no correlation post_tool_call hook")
-    check(not our_callbacks(manager, "pre_gateway_dispatch"), "off: no correlation pre_gateway_dispatch hook")
+    check(
+        not our_callbacks(manager, "post_tool_call"),
+        "off: no correlation post_tool_call hook",
+    )
+    check(
+        not our_callbacks(manager, "pre_gateway_dispatch"),
+        "off: no correlation pre_gateway_dispatch hook",
+    )
     check(
         all(loaded.manifest.name != PLUGIN_ID for _, loaded in manager._plugins.items()),
         "off: plugin is not installed",
@@ -213,26 +225,47 @@ def phase_routing() -> None:
     injector = RecordingInjector()
     manager = load_host_with_injector(injector)
 
-    check(len(our_callbacks(manager, "post_tool_call")) == 1, "routing: post_tool_call registered")
-    check(len(our_callbacks(manager, "pre_gateway_dispatch")) == 1, "routing: pre_gateway_dispatch registered")
+    check(
+        len(our_callbacks(manager, "post_tool_call")) == 1,
+        "routing: post_tool_call registered",
+    )
+    check(
+        len(our_callbacks(manager, "pre_gateway_dispatch")) == 1,
+        "routing: pre_gateway_dispatch registered",
+    )
 
     bind_session(FEISHU_SESSION)
     command = (
         "curl -X PUT 'https://matrix.example.org/_matrix/client/r0/rooms/"
         f"{ROOM}/send/m.room.message/x?access_token=FAKE_TOKEN' -d '{{\"body\":\"hi\"}}'"
     )
-    manager.invoke_hook("post_tool_call", tool_name="terminal", args={"command": command}, result='{"event_id":"$1"}')
+    manager.invoke_hook(
+        "post_tool_call", tool_name="terminal", args={"command": command},
+        result='{"event_id":"$1"}',
+    )
     state = json.loads(state_path(manager).read_text(encoding="utf-8"))
     mapping = state["mappings"][ROOM]
-    check(mapping["session_key"] == FEISHU_SESSION, "routing: sidecar holds room -> initiating session")
+    check(
+        mapping["session_key"] == FEISHU_SESSION,
+        "routing: sidecar holds room -> initiating session",
+    )
 
     result = manager.invoke_hook(
         "pre_gateway_dispatch", event=make_event(ROOM), gateway=None, session_store=None,
     )
-    check(result == [{"action": "skip", "reason": PLUGIN_ID}], "routing: matched reply is skipped from channel routing")
-    check(injector.session_keys == [FEISHU_SESSION], "routing: injector targeted the initiating session")
+    check(
+        result == [{"action": "skip", "reason": PLUGIN_ID}],
+        "routing: matched reply is skipped from channel routing",
+    )
+    check(
+        injector.session_keys == [FEISHU_SESSION],
+        "routing: injector targeted the initiating session",
+    )
     content = str(injector.calls[0].get("content", ""))
-    check("[matrix - Ops - from @carol:example.org]" in content, "routing: prefixed with matrix - room - from sender")
+    check(
+        "[matrix - Ops - from @carol:example.org]" in content,
+        "routing: prefixed with matrix - room - from sender",
+    )
     check("deploy finished" in content, "routing: original text preserved")
 
     miss = manager.invoke_hook(
@@ -366,7 +399,9 @@ def phase_cross_profile() -> None:
     runner.session_store = FakeStore()
 
     check(
-        runner._plugin_messaging_session_owned(BETA_SESSION, plugin_home=HERMES_HOME, plugin_id=PLUGIN_ID) is False,
+        runner._plugin_messaging_session_owned(
+            BETA_SESSION, plugin_home=HERMES_HOME, plugin_id=PLUGIN_ID,
+        ) is False,
         "cross-profile: real refusal - beta session key is not owned by this profile",
     )
     check(

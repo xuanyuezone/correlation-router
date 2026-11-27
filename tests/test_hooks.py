@@ -228,7 +228,10 @@ class OutboundRecorderTests(unittest.TestCase):
         try:
             self.recorder()(
                 tool_name="terminal",
-                args={"command": f"curl -X PUT 'https://matrix.example.com/!send01:example.org/send/m.tx?access_token=FAKE' -d '{{}}'"},
+                args={"command": (
+                    "curl -X PUT 'https://matrix.example.com/"
+                    "!send01:example.org/send/m.tx?access_token=FAKE' -d '{}'"
+                )},
                 result='{"event_id": "$x"}',
             )
         finally:

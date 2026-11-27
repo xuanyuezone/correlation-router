@@ -81,7 +81,10 @@ class ExtractRoomIdsTests(unittest.TestCase):
         )
 
     def test_server_with_port(self) -> None:
-        self.assertEqual(cr.extract_room_ids("!room:test.example.org:8448"), ["!room:test.example.org:8448"])
+        self.assertEqual(
+            cr.extract_room_ids("!room:test.example.org:8448"),
+            ["!room:test.example.org:8448"],
+        )
 
     def test_deduplicates_first_seen_order(self) -> None:
         text = "!b:example.org then !a:example.com again !b:example.org"
